@@ -2,7 +2,7 @@ import os
 
 class Config:
     # Paths
-    DATA_DIR = "C:/Users/tam/Desktop/Data/Data Warehouse"
+    DATA_DIR = "D:/data/Data Warehouse"
     CORPUS_FILE = os.path.join(DATA_DIR, "ReCDS_benchmark/PAR/corpus.jsonl")
     CORPUS_INDEX_FILE = os.path.join(DATA_DIR, "ReCDS_benchmark/PAR/corpus_index.pkl")
     PMID_MESH_FILE = os.path.join(DATA_DIR, "meta_data/PMID2MeSH.json")

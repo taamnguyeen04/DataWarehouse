@@ -1,8 +1,63 @@
 import json
 import os
 import pickle
+import re
+import string
 from transformers import AutoTokenizer
 from config import Config
+
+stop_words = {
+    'a', 'an', 'the', 'and', 'or', 'but', 'if', 'then', 'else', 'when', 'at', 'by', 'for',
+    'with', 'about', 'against', 'between', 'into', 'through', 'during', 'before', 'after',
+    'above', 'below', 'to', 'from', 'up', 'down', 'in', 'out', 'on', 'off', 'over', 'under',
+    'again', 'further', 'then', 'once', 'here', 'there', 'all', 'any', 'both', 'each', 'few',
+    'more', 'most', 'other', 'some', 'such', 'no', 'nor', 'not', 'only', 'own', 'same', 'so',
+    'than', 'too', 'very', 'can', 'will', 'just'
+}
+
+def _clean_text(text):
+    return re.sub(r"[^A-Za-z(),!?\'\` ]", "", text)
+
+def _text_lowercase(text):
+    return text.lower()
+
+def _remove_punctuation(text):
+    return re.sub(r'[' + re.escape(string.punctuation) + ']', '', text)
+
+def _tokenize(text):
+    return text.split()
+
+def _remove_stopwords(tokens):
+    return [word for word in tokens if word.lower() not in stop_words]
+
+def _lemmatize(tokens):
+    return tokens
+
+def preprocess_text(text):
+    text = _clean_text(text)
+    text = _text_lowercase(text)
+    text = _remove_punctuation(text)
+    tokens = _tokenize(text)
+    tokens = _remove_stopwords(tokens)
+    tokens = _lemmatize(tokens)
+    return ' '.join(tokens)
+
+
+def preprocess_paper_fields(title, text):
+    return preprocess_text(title), preprocess_text(text)
+
+
+
+def format_paper_text(title, text):
+    return f"[CLS] {title} [SEP] {text} [SEP]"
+
+
+
+def get_preprocessed_paper_text(paper):
+    title, text = preprocess_paper_fields(paper.get('title', ''), paper.get('text', ''))
+    return format_paper_text(title, text)
+
+
 
 class IndexedCorpusDataset:
     def __init__(self, file_path, index_path=None):
@@ -61,8 +116,7 @@ class IndexedCorpusDataset:
             line = f.readline()
             paper = json.loads(line.strip())
             
-            text = f"[CLS] {paper['title']} [SEP] {paper['text']} [SEP]"
-            return text
+            return get_preprocessed_paper_text(paper)
 
 if __name__ == "__main__":
     # Test

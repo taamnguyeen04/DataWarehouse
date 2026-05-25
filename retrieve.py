@@ -8,6 +8,7 @@ import json
 from sentence_transformers import CrossEncoder
 import os
 import warnings
+from safetensors.torch import load_file as safetensors_load_file
 warnings.filterwarnings("ignore")
 
 from model import BiEncoder
@@ -52,17 +53,26 @@ class PaperRetriever:
         # Load checkpoint nếu có
         if model_path and not use_pretrained:
             print(f"Loading model from checkpoint: {model_path}")
-            checkpoint = torch.load(model_path, map_location=self.device)
+            _, ext = os.path.splitext(model_path)
 
-            # Xử lý trường hợp model được lưu bằng DataParallel
-            state_dict = checkpoint['model_state_dict']
+            if ext.lower() == ".safetensors":
+                state_dict = safetensors_load_file(model_path, device=str(self.device))
+                checkpoint_epoch = "unknown"
+            elif ext.lower() in {".pt", ".pth"}:
+                checkpoint = torch.load(model_path, map_location=self.device)
+                state_dict = checkpoint.get('model_state_dict', checkpoint)
+                checkpoint_epoch = checkpoint.get('epoch', 'unknown') if isinstance(checkpoint, dict) else 'unknown'
+            else:
+                raise ValueError(
+                    "Unsupported checkpoint format. Use .safetensors, .pt, or .pth."
+                )
 
             # Nếu state_dict có prefix 'module.', loại bỏ nó
             if list(state_dict.keys())[0].startswith('module.'):
                 state_dict = {k.replace('module.', ''): v for k, v in state_dict.items()}
 
             self.model.load_state_dict(state_dict)
-            print(f"Loaded model from epoch {checkpoint.get('epoch', 'unknown')}")
+            print(f"Loaded model from epoch {checkpoint_epoch}")
         elif use_pretrained:
             print("Using pretrained model without fine-tuning")
 
@@ -70,7 +80,7 @@ class PaperRetriever:
 
         # Connect to Milvus
         print(f"Connecting to Milvus at {Config.MILVUS_HOST}:{Config.MILVUS_PORT}")
-        connections.connect(alias="default", uri = "https://in05-d7d375279b93833.serverless.aws-eu-central-1.cloud.zilliz.com", token = "35d5a7bc1f263bd6cfdfad6f548fe4f598ec4776cfdb2dfcae4074b27d39bcdcd5938aedd965e895d40fa77b5fe80cc21f6e533f")
+        connections.connect(alias="default", uri = "https://in05-d7d375279b93833.serverless.aws-eu-central-1.cloud.zilliz.com/", token = "f5cd0a88e851871b6349e24d2afba39b2daf5c8359b23b7ad561f018747452b041d0e98ae5b0ed2a1f6ae37cffcd379a771b429c")
         # Load collection
         self.collection = Collection(Config.COLLECTION_NAME)
         self.collection.load()
@@ -80,8 +90,29 @@ class PaperRetriever:
         # Load Cross-Encoder
         self.cross_encoder = None
         if cross_encoder_path:
-            print(f"Loading Cross-Encoder from {cross_encoder_path}...")
-            self.cross_encoder = CrossEncoder(cross_encoder_path, num_labels=1, max_length=512, device=self.device)
+            resolved_cross_encoder_path = os.path.abspath(cross_encoder_path)
+            if not os.path.exists(resolved_cross_encoder_path):
+                raise FileNotFoundError(f"Cross-Encoder path not found: {resolved_cross_encoder_path}")
+
+            print(f"Loading Cross-Encoder from {resolved_cross_encoder_path}...")
+            try:
+                self.cross_encoder = CrossEncoder(
+                    resolved_cross_encoder_path,
+                    num_labels=1,
+                    max_length=512,
+                    device=str(self.device)
+                )
+            except OSError as e:
+                if "paging file is too small" in str(e).lower() or "os error 1455" in str(e).lower():
+                    print("Cross-Encoder load on GPU failed due to memory limits. Falling back to CPU...")
+                    self.cross_encoder = CrossEncoder(
+                        resolved_cross_encoder_path,
+                        num_labels=1,
+                        max_length=512,
+                        device="cpu"
+                    )
+                else:
+                    raise
         
         # Load Corpus using IndexedCorpusDataset (instant loading with pre-built index)
         self.corpus = None
@@ -258,7 +289,7 @@ def main():
     retriever = PaperRetriever(
         model_path="best_model.pt",
         use_pretrained=False,
-        cross_encoder_path="./output/cross-encoder-pubmedbert", # Đường dẫn đến Cross-Encoder
+        cross_encoder_path="./output/output/cross-encoder-pubmedbert", # Đường dẫn đến Cross-Encoder
         corpus_file=Config.CORPUS_FILE # Đường dẫn đến Corpus
     )
 

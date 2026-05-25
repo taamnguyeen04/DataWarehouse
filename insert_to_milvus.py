@@ -41,7 +41,7 @@ class MilvusInserter:
     def connect_milvus(self):
         """Kết nối đến Milvus"""
         try:
-            connections.connect(alias="default", uri = "https://in05-d7d375279b93833.serverless.aws-eu-central-1.cloud.zilliz.com", token = "35d5a7bc1f263bd6cfdfad6f548fe4f598ec4776cfdb2dfcae4074b27d39bcdcd5938aedd965e895d40fa77b5fe80cc21f6e533f")
+            connections.connect(alias="default", uri = "https://in05-9a8ff481699a30e.serverless.aws-eu-central-1.cloud.zilliz.com/", token = "7f0aba90211fbaa9dbd686cacbbd61138f3c94701689256bbf1e8f8b38a593c916bb087796ce3dd0e1e10ad91a6482441c49d90b")
             # connections.connect(alias="default", host=MILVUS_HOST, port=MILVUS_PORT)
             logger.info("Connected to Milvus successfully")
 
@@ -479,7 +479,7 @@ def main():
     parser.add_argument("--drop_collection", action="store_true", help="Drop existing collection before inserting")
     args = parser.parse_args()
 
-    data_dir = "C:/Users/tam/Desktop/Data/par/results (15)/embeddings_output/split_files"
+    data_dir = "D:/data/Data Warehouse/results (5)/embeddings_output"
     
     inserter = MilvusInserter(data_dir)
     

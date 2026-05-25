@@ -32,7 +32,7 @@ print("Initializing retriever...")
 retriever = PaperRetriever(
     model_path="best_model.pt",
     use_pretrained=False,
-    cross_encoder_path="./output/cross-encoder-pubmedbert",
+    cross_encoder_path="./output/output/cross-encoder-pubmedbert",
     corpus_file=Config.CORPUS_FILE
 )
 
@@ -45,7 +45,7 @@ if not os.getenv("GOOGLE_API_KEY"):
 
 # Initialize model
 llm = ChatGoogleGenerativeAI(
-    model="gemini-2.5-flash",
+    model="gemini-3-flash-preview",
     temperature=0.3,
     max_tokens=None,
     timeout=None,
